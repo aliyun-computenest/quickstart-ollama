@@ -37,7 +37,7 @@ Ollama社区版本身免费，费用主要涉及：
 
 ### 1. 打开创建页面
 
-访问 [Ollama服务实例创建页](https://computenest.console.aliyun.com/service/instance/create/cn-hongkong?type=user&ServiceId=service-d17ca04457b7496cb0bf)。
+访问 [Ollama服务实例创建页](https://computenest.console.aliyun.com/service/instance/create/cn-hangzhou?type=user&ServiceId=service-d17ca04457b7496cb0bf)。
 
 ![创建服务实例](images/create-instance.png)
 
