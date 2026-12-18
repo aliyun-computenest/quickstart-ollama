@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <meta name="description" content="计算巢是阿里云开放给企业应用服务商的服务管理平台。服务商能够在计算巢上发布私有化部署服务，为其客户提供云上软件一键部署的能力；同时也支持全托管模式的服务，赋能服务商托管其客户资源。">
+  <title>English - Aliyun 计算巢 x Ollama</title>
+
+  <link rel="shortcut icon" href="../img/favicon.ico">
+
+  <link rel="stylesheet" href="https://unpkg.com/purecss@1.0.0/build/pure-min.css">
+  <link rel="stylesheet" href="../css/theme.css">
+  
+
+  
+
+  
+  
+
+  
+    <script src="../search/main.js"></script>
+  
+
+  
+
+  <script src="../js/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="nav">
+      <div class="nav-inner">
+        <div class="logo">
+          <img src="./img/logo-2x.png">
+        </div>
+        <div class="nav-list">
+          <ul>
+          
+              <li><a href="#ollama-community-edition-on-compute-nest">Ollama Community Edition on Compute Nest</a></li>
+              
+                  <li><a href="#overview">Overview</a></li>
+                  
+              
+                  <li><a href="#billing">Billing</a></li>
+                  
+              
+                  <li><a href="#permissions-required-for-the-ram-user">Permissions required for the RAM user</a></li>
+                  
+              
+                  <li><a href="#deployment">Deployment</a></li>
+                  
+              
+                  <li><a href="#data-and-security">Data and security</a></li>
+                  
+              
+                  <li><a href="#releasing-resources">Releasing resources</a></li>
+                  
+              
+                  <li><a href="#official-links">Official links</a></li>
+                  
+              
+          
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="content theme-github">
+      
+      <div class="content-inner">        
+        
+        <h1 id="ollama-community-edition-on-compute-nest">Ollama Community Edition on Compute Nest</h1>
+<h2 id="overview">Overview</h2>
+<p><a href="https://github.com/ollama/ollama">Ollama</a> is a popular open-source runtime for running large language models on your own server. One command pulls and runs open models such as Llama, Qwen and DeepSeek, and it exposes an OpenAI-compatible REST API. This solution deploys Ollama on your own Alibaba Cloud ECS instance. The image ships with two models pre-loaded — <code>qwen3:4b</code> and <code>qwen2.5:0.5b</code> — so inference works as soon as the deployment finishes, with no model download to wait for.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Service ID</td>
+<td><code>service-d17ca04457b7496cb0bf</code></td>
+</tr>
+<tr>
+<td>Topology</td>
+<td>Single ECS instance + Docker</td>
+</tr>
+<tr>
+<td>Access</td>
+<td>Compute Nest secure proxy (private network, no public port exposed)</td>
+</tr>
+<tr>
+<td>Application port</td>
+<td>11434 (REST API)</td>
+</tr>
+<tr>
+<td>Pre-loaded models</td>
+<td>qwen3:4b, qwen2.5:0.5b</td>
+</tr>
+<tr>
+<td>Measured deployment time</td>
+<td>about 5 minutes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="billing">Billing</h2>
+<p>Ollama Community Edition itself is free. You pay for the cloud resources:</p>
+<ul>
+<li>The vCPU and memory specification you select (8 vCPU / 32 GiB or above is comfortable for 4B-class models)</li>
+<li>The system disk category and size</li>
+<li>With pay-as-you-go billing, costs stop as soon as you delete the instance</li>
+</ul>
+<h2 id="permissions-required-for-the-ram-user">Permissions required for the RAM user</h2>
+<p>Deploying Ollama Community Edition reads and creates Alibaba Cloud resources, so a RAM user needs the following policies.
+  <strong>Note</strong>: this only applies when you deploy with a RAM user rather than an Alibaba Cloud account.</p>
+<table>
+<thead>
+<tr>
+<th>Policy name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AliyunECSFullAccess</td>
+<td>Manage Elastic Compute Service (ECS) resources</td>
+</tr>
+<tr>
+<td>AliyunVPCFullAccess</td>
+<td>Manage Virtual Private Cloud (VPC) resources</td>
+</tr>
+<tr>
+<td>AliyunROSFullAccess</td>
+<td>Manage Resource Orchestration Service (ROS) resources</td>
+</tr>
+<tr>
+<td>AliyunComputeNestUserFullAccess</td>
+<td>Manage Compute Nest resources on the user side</td>
+</tr>
+</tbody>
+</table>
+<h2 id="deployment">Deployment</h2>
+<ol>
+<li>Click <a href="https://computenest.console.aliyun.com/service/instance/create/cn-hangzhou?type=user&amp;ServiceId=service-d17ca04457b7496cb0bf">Deployment Link</a> to enter the service instance deployment page, and fill in the parameters according to the interface prompts to complete the deployment.</li>
+</ol>
+<p><img alt="Create instance" src="../images/create-instance.png" /></p>
+<ol>
+<li>
+<p>Review the price and click <strong>Next: Confirm Order</strong>, then accept the terms of service and click <strong>Create Now</strong>.</p>
+</li>
+<li>
+<p>Wait until the instance details page shows <strong>Deployed</strong>. Measured time from creation to completion is about 5 minutes.</p>
+</li>
+<li>
+<p>Ollama has no graphical interface — it is an API service only. On the instance details page, find <code>ollama_11434_url</code> in the <strong>立即使用 (Use now)</strong> card and click <strong>Secure Proxy</strong> next to it to open the endpoint, then call the inference API:</p>
+</li>
+</ol>
+<p><img alt="Instance outputs" src="../images/instance-outputs.png" /></p>
+<pre><code class="language-bash"># List the pre-loaded models
+curl &lt;endpoint&gt;/api/tags
+
+# Chat inference (non-streaming)
+curl &lt;endpoint&gt;/api/generate -d '{
+  &quot;model&quot;: &quot;qwen3:4b&quot;,
+  &quot;prompt&quot;: &quot;Introduce yourself in one sentence&quot;,
+  &quot;stream&quot;: false
+}'
+</code></pre>
+<p>The <code>BuiltInModels</code> entry in the same card lists the two models baked into the image; SSH into the instance and run <code>docker exec ollama ollama list</code> to confirm them. To add more models, run <code>ollama pull &lt;model&gt;</code> inside the instance — downloading large models requires public internet access, so attach an EIP to the ECS instance first.</p>
+<h2 id="data-and-security">Data and security</h2>
+<ul>
+<li>The instance is reached through the Compute Nest secure proxy. Ollama itself has no authentication, so the proxy link is the only entry point and no public port is exposed.</li>
+<li>Model files and conversation data stay on your own instance. Back up anything you want to keep before deleting the instance.</li>
+<li>If you want to serve the API to others, add your own authentication layer (for example a reverse proxy with API keys).</li>
+</ul>
+<h2 id="releasing-resources">Releasing resources</h2>
+<p>When you no longer need the deployment, delete the service instance from its details page. Afterwards, confirm that:</p>
+<ol>
+<li>the service instance is gone;</li>
+<li>the ROS stack status is <code>DELETE_COMPLETE</code>;</li>
+<li>no ECS, VPC, vSwitch or security group is left behind;</li>
+<li>no pay-as-you-go charges for these resources appear in your bill.</li>
+</ol>
+<p>Deleting the service instance also deletes the ECS instance and its local data, so export any files or configuration you need beforehand.</p>
+<h2 id="official-links">Official links</h2>
+<ul>
+<li><a href="https://github.com/ollama/ollama">Ollama repository</a></li>
+<li><a href="https://github.com/ollama/ollama/tree/main/docs">Ollama documentation</a></li>
+<li><a href="https://help.aliyun.com/zh/compute-nest/">Alibaba Cloud Compute Nest documentation</a></li>
+</ul>
+        
+      </div>
+
+      <div class="copyrights">© 2009-2022 Aliyun.com 版权所有</div>
+    </div>
+  </div>
+  
+  <!--
+  MkDocs version      : 1.6.1
+  Docs Build Date UTC : 2026-12-18 09:59:18.736011+00:00
+  -->
+</body>
+</html>
