@@ -60,11 +60,11 @@ Ollama社区版本身免费，费用主要涉及：
 
 进入服务实例详情页，等待状态变为"已部署"。实测从创建到部署完成约 5 分钟。
 
-![服务实例详情](images/instance-detail.png)
-
 ### 4. 开始使用
 
-Ollama 为纯 API 服务，无图形界面。在实例详情页的输出中获取访问地址（计算巢安全代理地址），即可调用推理接口：
+Ollama 为纯 API 服务，无图形界面。部署完成后，在服务实例详情页的 **立即使用** 卡片中查看 `ollama_11434_url`，点击地址右侧的 **安全代理访问** 打开访问地址，即可调用推理接口：
+
+![实例输出](images/instance-outputs.png)
 
 ```bash
 # 查看预置模型
@@ -78,7 +78,7 @@ curl <访问地址>/api/generate -d '{
 }'
 ```
 
-更多模型可 SSH 登录实例后执行 `ollama pull <模型名>` 添加（大模型下载需要实例可访问公网，可为 ECS 绑定 EIP 后操作）。
+卡片中的 `BuiltInModels` 列出了镜像预置的两个模型，SSH 登录实例后可用 `docker exec ollama ollama list` 确认。需要更多模型时执行 `ollama pull <模型名>` 添加（大模型下载需要实例可访问公网，可为 ECS 绑定 EIP 后操作）。
 
 ## 数据与安全
 
