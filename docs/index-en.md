@@ -4,20 +4,24 @@
 
 [Ollama](https://github.com/ollama/ollama) is a popular open-source runtime for running large language models on your own server. One command pulls and runs open models such as Llama, Qwen and DeepSeek, and it exposes an OpenAI-compatible REST API. This solution deploys Ollama on your own Alibaba Cloud ECS instance. The image ships with two models pre-loaded — `qwen3:4b` and `qwen2.5:0.5b` — so inference works as soon as the deployment finishes, with no model download to wait for.
 
+**Ollama is an API service; it has no web UI of its own.** The official documentation offers exactly three ways in: the CLI, the REST API, and the official SDKs. Chat front ends such as Open WebUI are listed under "Community Integrations → Chat Interfaces" in the official README, meaning you have to add them yourself.
+
+So that the deployment shows results immediately, this service runs [Open WebUI](https://github.com/open-webui/open-webui) next to Ollama in one Docker Compose file on the same ECS instance: Open WebUI listens on 8080 and is already pointed at the Ollama inside the instance. Open it straight from the Compute Nest console with **Secure Proxy** — no public IP, no SSH, nothing else to install.
+
 | Item | Detail |
 | --- | --- |
 | Service ID | `service-d17ca04457b7496cb0bf` |
-| Topology | Single ECS instance + Docker |
-| Access | Compute Nest secure proxy (private network, no public port exposed) |
-| Application port | 11434 (REST API) |
+| Topology | Single ECS instance + Docker Compose, two containers: `ollama` (port 11434, model weights under `/opt/ollama/data`) and `open-webui` (port 8080, data under `/opt/ollama/webui`, `OLLAMA_BASE_URL` pointing at Ollama in the same Compose network) |
+| Application ports | 8080 (Open WebUI chat interface), 11434 (native REST API under `/api/*`, OpenAI-compatible endpoint under `/v1`) |
+| Access | In a browser: **Secure Proxy** on the `ollama_8080_url` row of the **Use now** card. From code: private-network access inside the same VPC at `http://<private-IP>:11434` |
 | Pre-loaded models | qwen3:4b, qwen2.5:0.5b |
-| Measured deployment time | about 5 minutes |
+| Measured deployment time | about 3.5 minutes (from creation until the status shows "Deployed") |
 
 ## Billing
 
 Ollama Community Edition itself is free. You pay for the cloud resources:
 
-- The vCPU and memory specification you select (8 vCPU / 32 GiB or above is comfortable for 4B-class models)
+- The vCPU and memory specification you select (the default 4 vCPU / 8 GiB already runs the pre-loaded `qwen3:4b`; pick 8 vCPU / 16 GiB or larger for faster answers or bigger models)
 - The system disk category and size
 - With pay-as-you-go billing, costs stop as soon as you delete the instance
 
@@ -35,37 +39,146 @@ Deploying Ollama Community Edition reads and creates Alibaba Cloud resources, so
 
 ## Deployment
 
-1. Click [Deployment Link](https://computenest.console.aliyun.com/service/instance/create/cn-hangzhou?type=user&ServiceId=service-d17ca04457b7496cb0bf) to enter the service instance deployment page, and fill in the parameters according to the interface prompts to complete the deployment.
+### 1. Open the creation page
 
-   ![Create instance](images/create-instance.png)
+Go to the [Ollama service instance creation page](https://computenest.console.aliyun.com/service/instance/create/cn-hangzhou?type=user&ServiceId=service-d17ca04457b7496cb0bf).
 
-2. Review the price and click **Next: Confirm Order**, then accept the terms of service and click **Create Now**.
+![Create instance](images/create-instance.png)
 
-3. Wait until the instance details page shows **Deployed**. Measured time from creation to completion is about 5 minutes.
+### 2. Configure the deployment parameters
 
-4. Ollama has no graphical interface — it is an API service only. On the instance details page, find `ollama_11434_url` in the **立即使用 (Use now)** card and click **Secure Proxy** next to it to open the endpoint, then call the inference API:
+| Parameter | Description | Recommendation |
+| --- | --- | --- |
+| Service instance name | Identifies this deployment in the console | Keep the default or set your own |
+| Region and zone | Where the ECS instance lives | Pick a region close to your users that has stock |
+| Billing method | Pay-as-you-go or subscription | Use pay-as-you-go for testing |
+| Instance type | ECS specification | Four general-computing u1 types are offered (**default 4 vCPU/8 GiB**, plus 8 vCPU/16 GiB, 8 vCPU/32 GiB, 16 vCPU/64 GiB); the 4 vCPU/8 GiB default was measured running both pre-loaded models, with `qwen3:4b` at about 6.5 tokens/s (about 11 tokens/s on 8 vCPU/16 GiB), so pick 8 vCPU/16 GiB or larger if you want faster answers |
+| Instance password | ECS logon password | Use a strong password that satisfies the on-page rules |
+| VPC | Create a new VPC or reuse an existing one | Creating one is fine for a first deployment |
 
-   ![Instance outputs](images/instance-outputs.png)
+There are no extra mandatory business parameters — the models are baked into the image, so nothing has to be downloaded after deployment.
+
+Once the price estimate appears, click **Next: Confirm Order**, review the resources and cost, accept the terms of service and create the instance.
+
+### 3. Wait for the deployment to finish
+
+Open the service instance details page and wait for the status to become **Deployed**. Measured time from creation to completion is about 3.5 minutes, including the first start and health check of the Open WebUI container.
+
+### 4. Confirm the service is up
+
+On the service instance details page, find `ollama_8080_url` (Open WebUI) and `ollama_11434_url` (the API address, `http://<private-IP>:11434`) in the **Use now** card. `BuiltInModels` lists the two pre-loaded models.
+
+To start chatting straight away: click **Secure Proxy** on the `ollama_8080_url` row, confirm the dialog, and Open WebUI opens in a new window.
+
+- The first visit shows the "Create an admin account" form. Submit it once and **that first account becomes the admin**; anyone who registers afterwards has to be approved by the admin under Admin Panel → Users.
+- Pick a model in the selector at the bottom right and ask. `qwen2.5:0.5b` answers within about 10 seconds and is the quickest way to prove the path works; `qwen3:4b` reasons first — on the default 4 vCPU/8 GiB a two-sentence question took about 3 minutes end to end (roughly 1,200 tokens generated), against about 2 minutes on 8 vCPU/16 GiB.
+- Through the secure proxy the answer is **not streamed** — it arrives in blocks once generation finishes, and the proxy closes a request after about **5 minutes**. A single `qwen3:4b` answer on 4 vCPU/8 GiB already uses most of that window, so choose 8 vCPU/16 GiB or larger for longer questions, or call 11434 directly.
+- For longer answers or real streaming, call port 11434 from inside the same VPC instead (see step 5).
+- Open WebUI keeps accounts, chat history and knowledge-base indexes under `/opt/ollama/webui` in the instance (mounted at `/app/backend/data` in the container).
+
+![Instance outputs](images/instance-outputs.png)
+
+![Open WebUI chat](images/app.png)
+
+Run a self-check from **any ECS instance in the same VPC** (replace `<private-IP>` with the address from `ollama_11434_url`):
 
 ```bash
-# List the pre-loaded models
-curl <endpoint>/api/tags
+curl http://<private-IP>:11434/api/version   # {"version":"x.y.z"} means the service is healthy
+curl http://<private-IP>:11434/api/tags      # returns the pre-loaded model list
+```
 
-# Chat inference (non-streaming)
-curl <endpoint>/api/generate -d '{
+**Important: `Ollama is running` is not a failed deployment.** Opening the 11434 address in a browser shows only that line, because it is Ollama's fixed response for the root path `/` — the service is up. For a graphical chat open the **8080** row (Open WebUI) instead; programmatic calls are covered in step 5.
+
+### 5. Call the inference API
+
+#### Option 1: application side — OpenAI-compatible calls inside the VPC (recommended)
+
+```bash
+pip install openai
+```
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://<private-IP>:11434/v1",
+    api_key="ollama",  # the OpenAI client requires this field; the Ollama server ignores it
+)
+
+completion = client.chat.completions.create(
+    model="qwen3:4b",
+    messages=[{"role": "user", "content": "Introduce yourself in one sentence"}],
+)
+print(completion.choices[0].message.content)
+```
+
+The equivalent curl calls, if you would rather not install an SDK:
+
+```bash
+# OpenAI-compatible endpoint
+curl http://<private-IP>:11434/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen3:4b","messages":[{"role":"user","content":"Introduce yourself in one sentence"}],"stream":false}'
+
+# Native Ollama endpoint
+curl http://<private-IP>:11434/api/generate -d '{
   "model": "qwen3:4b",
   "prompt": "Introduce yourself in one sentence",
   "stream": false
 }'
 ```
 
-The `BuiltInModels` entry in the same card lists the two models baked into the image; SSH into the instance and run `docker exec ollama ollama list` to confirm them. To add more models, run `ollama pull <model>` inside the instance — downloading large models requires public internet access, so attach an EIP to the ECS instance first.
+> Latency note: the first call has to load the model into memory, and `qwen3:4b` writes its reasoning before it answers. Measured on the default 4 vCPU/8 GiB at about 6.5 tokens/s (model load about 13 s; a two-sentence question generated 1,235 tokens and took 205 s end to end), and about 11 tokens/s on 8 vCPU/16 GiB for the same question in 100-140 s. On memory: `qwen3:4b` holds about 3.2 GB resident, the `ollama` container about 4.0 GB and `open-webui` about 1.1 GB, so with both models loaded the 8 GiB box sits at roughly 4.8 GB used out of 7.3 GB with no swap — do not add other large models on that size. If you only want to confirm the path works, use `qwen2.5:0.5b` (about 40 tokens/s on 4 vCPU/8 GiB) or `curl http://<private-IP>:11434/api/version`.
+>
+> To switch reasoning off, note that `think: false` in Ollama 0.40 does not stop qwen3 from reasoning — it only moves the reasoning text into the `content` field (the `/no_think` prompt has no effect either). Skipping reasoning entirely means choosing a model without the thinking capability.
+
+Prerequisite: the caller must be in the same VPC as the Ollama instance (or have connectivity to it) and port 11434 must be allowed in the security group. Ollama binds `127.0.0.1:11434` by default; this service sets `OLLAMA_HOST=0.0.0.0` in the container and publishes the port on the host as `0.0.0.0:11434`, so VPC clients can reach it directly.
+
+#### Option 2: operations side — the official CLI inside the instance
+
+Connect to the ECS instance through **session management** (no public IP or key required) or SSH, then run:
+
+```bash
+docker exec -it ollama ollama run qwen3:4b     # interactive chat
+docker exec ollama ollama list                 # list models, cross-check against BuiltInModels
+docker exec ollama ollama ps                   # show models currently loaded in memory
+docker exec ollama ollama stop qwen3:4b        # unload a model
+
+cd /opt/ollama && docker compose ps                     # status of both containers
+cd /opt/ollama && docker compose restart open-webui     # restart the chat interface
+```
+
+This matches the official Docker documentation, which starts the container with `docker run -d -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama` and then uses `docker exec -it ollama ollama run llama3.2`.
+
+#### About the Compute Nest secure proxy
+
+The **Secure Proxy** button opens a one-off browser session. It is the right way to reach Open WebUI on 8080 — the SPA, its `/_app/immutable/*` assets, sign-up, sign-in and chat requests all work through it — but **it is not an API entry point**: a curl request to the proxied URL without the session cookie returns `401`, so external scripts, SDKs and third-party frameworks cannot call Ollama through it. It also buffers responses (a streamed answer arrives only when generation ends) and closes a request after about 5 minutes. Call port 11434 inside the VPC from code.
+
+If you genuinely need access from outside the network, follow the official Ollama guidance and add your own proxy or tunnel, and put authentication in that layer:
+
+```bash
+ngrok http 11434 --host-header="localhost:11434"
+cloudflared tunnel --url http://localhost:11434 --http-host-header="localhost:11434"
+```
+
+Or an Nginx reverse proxy with `proxy_pass http://localhost:11434;` plus `proxy_set_header Host localhost:11434;`.
+
+### 6. Pulling new models requires outbound internet access
+
+The pre-loaded `qwen3:4b` and `qwen2.5:0.5b` need no internet access. Any other model has to be downloaded by `ollama pull`, which requires outbound internet connectivity, while this service gives the ECS instance no public IP by default (template sets `InternetMaxBandwidthOut: 0`). So attach an EIP to the instance first, or configure an outbound proxy as described in the official FAQ:
+
+> "Ollama pulls models from the Internet and may require a proxy server to access the models. Use `HTTPS_PROXY` to redirect outbound requests through the proxy."
+
+The same FAQ explicitly says to set `HTTPS_PROXY` only and to **avoid setting `HTTP_PROXY`** (model pulls use HTTPS only, and `HTTP_PROXY` can interrupt client connections to the server). The proxy has to reach the Ollama **server process**: the official Docker guidance injects it when the container starts (`-e HTTPS_PROXY=https://proxy.example.com`), so setting the variable only on the `docker exec` command line has no effect. Since this service creates the container from the template, the simpler route is to attach an EIP to the ECS instance and then run `docker exec ollama ollama pull <model>`.
 
 ## Data and security
 
-- The instance is reached through the Compute Nest secure proxy. Ollama itself has no authentication, so the proxy link is the only entry point and no public port is exposed.
-- Model files and conversation data stay on your own instance. Back up anything you want to keep before deleting the instance.
-- If you want to serve the API to others, add your own authentication layer (for example a reverse proxy with API keys).
+- **The Ollama server has no authentication at all.** The official docs state: "The local API at `http://localhost:11434` does not require authentication." There is no token or API-key switch in the official configuration either. In our test, requesting `/api/tags` on the instance with `Authorization: Bearer garbage` still returned `200`.
+- **The default shape of this service is an internal-only endpoint, which is a deliberate platform convention rather than a misconfiguration.** For services without authentication, Compute Nest allocates no public IP and keeps port 11434 reachable only inside the VPC.
+- **Tighten the source range before you attach an EIP.** The ROS template opens both 11434 and 8080 to `0.0.0.0/0` (reachable only inside the VPC while the instance has no public IP). If you give the instance a public IP without narrowing those rules, 11434 exposes inference and model-management endpoints to the whole internet — not just `/api/generate`, `/api/chat` and `/v1/*`, but also write and resource-hungry endpoints such as `/api/pull` (download models) and `/api/delete` (delete models) — and on 8080 **whoever registers first becomes the Open WebUI admin**, so losing the race means losing control. **Recommendation: when you attach an EIP, simultaneously restrict the security group source to your own egress IP range, and front Ollama with a reverse proxy that enforces API keys.**
+- **A lost admin password means resetting the data.** Accounts, chat history and knowledge-base indexes live under `/opt/ollama/webui` (mounted at `/app/backend/data`). To get back to the "Create an admin account" form, delete only `webui.db`, `webui.db-shm` and `webui.db-wal` and then run `cd /opt/ollama && docker compose restart open-webui`; you lose all accounts and history. **Do not `rm -rf /opt/ollama/webui`**: that directory also holds the embedding-model cache baked into the image (`cache/embedding/models`), and because the instance has no outbound internet access Open WebUI then fails to start — it cannot re-download `all-MiniLM-L6-v2` — leaving you to redeploy the instance or temporarily attach an EIP.
+- Model files and conversation data stay on your own instance. Back up anything you want to keep before deleting the instance; deleting the service instance also deletes the Open WebUI accounts and history.
+- If a browser application must call this service directly, cross-origin access is controlled by `OLLAMA_ORIGINS` (the official default allows origins from `127.0.0.1` and `0.0.0.0`). Assess the risk before widening it.
 
 ## Releasing resources
 
@@ -81,5 +194,11 @@ Deleting the service instance also deletes the ECS instance and its local data, 
 ## Official links
 
 - [Ollama repository](https://github.com/ollama/ollama)
-- [Ollama documentation](https://github.com/ollama/ollama/tree/main/docs)
+- [Ollama CLI documentation](https://github.com/ollama/ollama/blob/main/docs/cli.mdx)
+- [Ollama Docker documentation](https://github.com/ollama/ollama/blob/main/docs/docker.mdx)
+- [Ollama FAQ (remote access, proxies, cross-origin)](https://github.com/ollama/ollama/blob/main/docs/faq.mdx)
+- [Ollama authentication](https://github.com/ollama/ollama/blob/main/docs/api/authentication.mdx)
+- [Ollama OpenAI compatibility](https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx)
+- [Open WebUI repository](https://github.com/open-webui/open-webui)
+- [Open WebUI documentation](https://docs.openwebui.com/)
 - [Alibaba Cloud Compute Nest documentation](https://help.aliyun.com/zh/compute-nest/)
