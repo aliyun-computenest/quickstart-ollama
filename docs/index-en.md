@@ -21,9 +21,11 @@ So that the deployment shows results immediately, this service runs [Open WebUI]
 
 Ollama Community Edition itself is free. You pay for the cloud resources:
 
-- The vCPU and memory specification you select (the default 4 vCPU / 8 GiB already runs the pre-loaded `qwen3:4b`; pick 8 vCPU / 16 GiB or larger to run bigger models)
+- The vCPU and memory specification you select (the default 4 vCPU / 16 GiB already runs the pre-loaded `qwen3:4b`; pick 8 vCPU / 16 GiB or larger to run bigger models)
 - The system disk category and size
 - With pay-as-you-go billing, costs stop as soon as you delete the instance
+
+The Cloud Campus student voucher only covers pay-as-you-go instance types on its own list, and the default 4 vCPU/16 GiB (`ecs.u1-c1m4.xlarge`) is on that list; the list changes over time, so confirm the deduction on the buy page.
 
 ## Permissions required for the RAM user
 
@@ -52,7 +54,7 @@ Go to the [Ollama service instance creation page](https://computenest.console.al
 | Service instance name | Identifies this deployment in the console | Keep the default or set your own |
 | Region and zone | Where the ECS instance lives | Pick a region close to your users that has stock |
 | Billing method | Pay-as-you-go or subscription | Use pay-as-you-go for testing |
-| Instance type | ECS specification | Four general-computing types are offered (**default 4 vCPU/8 GiB**, `ecs.u2a-c1m2.xlarge`, plus three u1 types at 8 vCPU/16 GiB, 8 vCPU/32 GiB and 16 vCPU/64 GiB); the 4 vCPU/8 GiB default was measured running both pre-loaded models, with `qwen3:4b` at about 16-17 tokens/s and `qwen2.5:0.5b` at about 86 tokens/s. The larger types are mainly for bigger models and are not necessarily faster |
+| Instance type | ECS specification | Five general-computing types are offered (**default 4 vCPU/16 GiB**, `ecs.u1-c1m4.xlarge`, plus a 4 vCPU/8 GiB AMD type and three u1 types at 8 vCPU/16 GiB, 8 vCPU/32 GiB and 16 vCPU/64 GiB); the default was measured running both pre-loaded models, with `qwen3:4b` at about 7 tokens/s and `qwen2.5:0.5b` at about 39 tokens/s. The 4 vCPU/8 GiB AMD type (`ecs.u2a-c1m2.xlarge`) is faster at about 16-17 tokens/s for `qwen3:4b` but is not on the student voucher list. The larger types are mainly for bigger models and are not necessarily faster |
 | Instance password | ECS logon password | Use a strong password that satisfies the on-page rules |
 | VPC | Create a new VPC or reuse an existing one | Creating one is fine for a first deployment |
 
@@ -71,8 +73,8 @@ On the service instance details page, find `ollama_8080_url` (Open WebUI) and `o
 To start chatting straight away: click **Secure Proxy** on the `ollama_8080_url` row, confirm the dialog, and Open WebUI opens in a new window.
 
 - The first visit shows the "Create an admin account" form. Submit it once and **that first account becomes the admin**; anyone who registers afterwards has to be approved by the admin under Admin Panel → Users.
-- Pick a model in the selector at the bottom right and ask. `qwen2.5:0.5b` answers within about 2 seconds and is the quickest way to prove the path works; `qwen3:4b` reasons first — on the default 4 vCPU/8 GiB a two-sentence question took about 20-60 seconds end to end depending on how much the model reasons, with the model loading in about 10 seconds.
-- Through the secure proxy the answer is **not streamed** — it arrives in blocks once generation finishes, and the proxy closes a request after about **5 minutes**. A single two-sentence `qwen3:4b` answer on the default 4 vCPU/8 GiB usually completes within about a minute, so this limit is rarely hit; call 11434 directly for very long answers or streaming output.
+- Pick a model in the selector at the bottom right and ask. `qwen2.5:0.5b` answers within about a second and is the quickest way to prove the path works; `qwen3:4b` reasons first — on the default 4 vCPU/16 GiB a two-sentence question took about 1.5-2.5 minutes end to end depending on how much the model reasons, with the model loading in about 13 seconds.
+- Through the secure proxy the answer is **not streamed** — it arrives in blocks once generation finishes, and the proxy closes a request after about **5 minutes**. A two-sentence `qwen3:4b` answer on the default 4 vCPU/16 GiB finishes inside 2.5 minutes, so the limit is rarely hit; answers beyond roughly 2,000 tokens do reach it, so call 11434 directly for very long answers or streaming output.
 - For longer answers or real streaming, call port 11434 from inside the same VPC instead (see step 5).
 - Open WebUI keeps accounts, chat history and knowledge-base indexes under `/opt/ollama/webui` in the instance (mounted at `/app/backend/data` in the container).
 
@@ -128,7 +130,7 @@ curl http://<private-IP>:11434/api/generate -d '{
 }'
 ```
 
-> Latency note: the first call has to load the model into memory (`qwen3:4b` about 10 s), and `qwen3:4b` writes its reasoning before it answers. Measured on the default 4 vCPU/8 GiB at about 16-17 tokens/s, a two-sentence question taking 20-60 s end to end. On memory: `qwen3:4b` holds about 3.2 GB resident, the `ollama` container about 4.0 GB and `open-webui` about 1.1 GB, so with both models loaded the 8 GiB box sits at roughly 4.8 GB used out of 7.3 GB with no swap — do not add other large models on that size; pick 8 vCPU/16 GiB or larger for bigger models. If you only want to confirm the path works, use `qwen2.5:0.5b` (about 86 tokens/s on 4 vCPU/8 GiB) or `curl http://<private-IP>:11434/api/version`.
+> Latency note: the first call has to load the model into memory (`qwen3:4b` about 13 s), and `qwen3:4b` writes its reasoning before it answers. Measured on the default 4 vCPU/16 GiB at about 7 tokens/s, a two-sentence question takes 1.5-2.5 minutes end to end and a 600-token answer about 88 s. On memory: `qwen3:4b` holds about 3.2 GB resident and `qwen2.5:0.5b` about 0.5 GB, the `ollama` container about 4.2 GB and `open-webui` about 1.1 GB, so with both models loaded the 16 GiB box sits at roughly 5.0 GB used out of 15.1 GB — enough headroom for larger models, which are better served by 8 vCPU/16 GiB or above. If you only want to confirm the path works, use `qwen2.5:0.5b` (about 39 tokens/s on the default type) or `curl http://<private-IP>:11434/api/version`.
 >
 > To switch reasoning off, note that `think: false` in Ollama 0.40 does not stop qwen3 from reasoning — it only moves the reasoning text into the `content` field (the `/no_think` prompt has no effect either). Skipping reasoning entirely means choosing a model without the thinking capability.
 
